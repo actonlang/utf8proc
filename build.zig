@@ -8,24 +8,21 @@ pub fn build(b: *std.Build) void {
     const build_shared_libs = b.option(bool, "BUILD_SHARED_LIBS",
                 "Build shared libraries (otherwise static ones)") orelse true;
 
-    var lib = b.addStaticLibrary(.{
+    const linkage: std.builtin.LinkMode = if (build_shared_libs) .dynamic else .static;
+    const lib = b.addLibrary(.{
         .name = "utf8proc",
-        .target = target,
-        .optimize = optimize,
-    });
-    if (build_shared_libs) {
-        lib = b.addSharedLibrary(.{
-            .name = "utf8proc",
+        .linkage = linkage,
+        .root_module = b.createModule(.{
             .target = target,
             .optimize = optimize,
-        });
-    }
+        }),
+    });
 
-    var flags = std.ArrayList([]const u8).init(b.allocator);
-    defer flags.deinit();
+    var flags = std.ArrayList([]const u8).empty;
+    defer flags.deinit(b.allocator);
 
     if (!build_shared_libs) {
-        flags.append("-DUTF8PROC_STATIC") catch unreachable;
+        flags.append(b.allocator, "-DUTF8PROC_STATIC") catch unreachable;
     }
 
     lib.addCSourceFile(.{
